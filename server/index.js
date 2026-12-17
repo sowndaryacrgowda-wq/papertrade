@@ -3,6 +3,8 @@ const express = require("express");
 const cors = require("cors");
 const pool = require("./db");
 const authRoutes = require("./routes/auth");
+const stockRoutes = require("./routes/stocks");
+const orderRoutes = require("./routes/orders");
 
 const app = express();
 app.use(cors());
@@ -23,6 +25,8 @@ app.get("/db-test", async (req, res) => {
 });
 
 app.use("/auth", authRoutes);
+app.use("/stocks", stockRoutes);
+app.use("/orders", orderRoutes);
 
 const PORT = 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
