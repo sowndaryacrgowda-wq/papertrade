@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: papertrade
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: papertrade
+      JWT_SECRET: ci_test_secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Create database tables
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d papertrade -f server/schema.sql
+
+      - name: Install backend packages
+        run: npm ci
+        working-directory: server
+
+      - name: Install frontend packages
+        run: npm ci
+        working-directory: client
+
+      - name: Install test packages
+        run: npm ci
+        working-directory: e2e
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: Start backend and frontend
+        run: |
+          (cd server && node index.js &)
+          (cd client && npm run dev -- --host &)
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:5000/health && curl -sf http://localhost:5173 && break
+            sleep 2
+          done
+
+      - name: Run Playwright tests
+        run: npx playwright test
+        working-directory: e2e
